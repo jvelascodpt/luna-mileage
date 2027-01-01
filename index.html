@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;600;700&family=Jost:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: one phone-width column, sticky date header, fixed bottom tab bar. Moonlit navy + road-sign amber for miles. */
 :root{
@@ -20,8 +20,8 @@
   --bg:#f9f3fd; --surface:#ffffff; --sunk:#f2eaf7; --line:#eadcf2;
   --fg:#2a1535; --muted:#6f5a7d; --accent:#974ebc; --accent-soft:#f2eaf7; --deep:#391d47;
   --amber:#1f7387; --amber-soft:#e3f5f7; --ok:#1d7a4c; --warn:#b3412a; --warn-soft:#fde7e7;
-  --font-display:"Playfair Display",Didot,"Bodoni 72",Georgia,serif;
-  --font-body:Manrope,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-display:Antonio,"Bebas Neue","Arial Narrow",sans-serif;
+  --font-body:Jost,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   --r:14px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -157,6 +157,17 @@ details summary{cursor:pointer;font-weight:600}
 .auth .err{color:var(--warn);font-size:14px;min-height:1.2em}
 body.signedout .tabs{visibility:hidden}
 .banner .btn{padding:4px 10px;margin-top:6px}
+/* Cinema type: tall condensed caps (Femine-style) + geometric body */
+h1,h2,h3,.dayname,.total .big,.kpi .v,.picker .pi,.prow .pi{font-weight:700;letter-spacing:.02em}
+h1,h2,h3,.dayname{text-transform:uppercase}
+.brand h1{font-size:30px;font-weight:700;letter-spacing:.06em}
+.brand h1 span{font-weight:600;letter-spacing:.34em}
+.dayname{font-size:30px}
+.total .big{font-size:52px;letter-spacing:.01em}
+.picker .pi,.prow .pi{font-size:21px;letter-spacing:.04em}
+.kpi .v{font-size:clamp(18px,6vw,32px)}
+.kpi .label{letter-spacing:.14em;text-transform:uppercase}
+.tabs button{font-size:11px;letter-spacing:.06em;text-transform:uppercase}
 </style>
 </head><body>
 
