@@ -56,7 +56,8 @@ button{cursor:pointer}
 input[type=text],input[type=number],input[type=date],select,textarea{width:100%;border:1px solid var(--line);background:var(--surface);
   border-radius:10px;padding:10px 12px}
 .field{display:grid;gap:6px}
-.stack{display:grid;gap:14px}
+.stack{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.stack>*{min-width:0}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:0 10px 30px -22px var(--accent)}
 
@@ -137,7 +138,7 @@ tfoot td{font-weight:700;border-bottom:0}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px;min-width:0}
 .kpi .label{font-size:10px;letter-spacing:.08em}
-.kpi .v{font-family:var(--font-display);font-size:clamp(15px,4.6vw,26px);font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.kpi .v{font-family:var(--font-display);font-size:clamp(14px,4.4vw,26px);font-weight:900;line-height:1.15;white-space:nowrap}
 .kpi .v.amber{color:var(--accent)}
 
 /* patients */
@@ -195,6 +196,8 @@ const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], MON=["Jan","Feb","Mar","A
 const MONF=["January","February","March","April","May","June","July","August","September","October","November","December"];
 const fmt1=n=>(Math.round(n*10)/10).toFixed(1);
 const money=n=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
+const mi1=n=>(Math.round(n*10)/10).toLocaleString("en-US",{minimumFractionDigits:1,maximumFractionDigits:1});
 let toastT;function toast(msg){let t=document.querySelector(".toast");if(!t){t=document.createElement("div");t.className="toast";t.setAttribute("role","status");document.body.appendChild(t);}t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200);}
 
 /* ---------- points + distances ---------- */
@@ -388,8 +391,8 @@ function viewCal(){
     g+=`<button class="${cls}" data-day="${iso}" aria-label="${MONF[m-1]} ${dd}${mi?", "+mi+" miles":""}"><span class="d">${dd}</span><span class="m">${mi}</span></button>`;}
   g+=`</div>`;
   h+=`<div class="kpis"><div class="kpi"><div class="label">Days logged</div><div class="v num">${n}</div></div>
-     <div class="kpi"><div class="label">Miles</div><div class="v amber num">${fmt1(tot)}</div></div>
-     <div class="kpi"><div class="label">At ${S.cfg.rate}/mi</div><div class="v num">${money(tot*S.cfg.rate)}</div></div></div>`;
+     <div class="kpi"><div class="label">Miles</div><div class="v amber num">${mi1(tot)}</div></div>
+     <div class="kpi"><div class="label">At ${S.cfg.rate}/mi</div><div class="v num">${money0(tot*S.cfg.rate)}</div></div></div>`;
   h+=g+`<p class="muted small">Tap any day to log or edit it. Shaded days have patients; a dot means some miles are still pending.</p></section>`;
   return h;
 }
@@ -432,9 +435,9 @@ function viewRep(){
   const y=S.repYear;const months=yearData(y);const T=months.reduce((a,m)=>({days:a.days+m.days,visits:a.visits+m.visits,work:a.work+m.work,home:a.home+m.home,pending:a.pending+m.pending}),{days:0,visits:0,work:0,home:0,pending:0});
   const ded=(T.work+(S.cfg.includeHome?T.home:0));
   let h=`<section class="stack"><div class="calhead"><button class="btn" data-yr="-1" aria-label="Previous year">‹</button><h2>${y} mileage log</h2><button class="btn" data-yr="1" aria-label="Next year">›</button></div>
-    <div class="kpis"><div class="kpi"><div class="label">Total miles</div><div class="v amber num">${fmt1(T.work+T.home)}</div></div>
-    <div class="kpi"><div class="label">Deductible mi</div><div class="v num">${fmt1(ded)}</div></div>
-    <div class="kpi"><div class="label">Deduction</div><div class="v num">${money(ded*S.cfg.rate)}</div></div></div>`;
+    <div class="kpis"><div class="kpi"><div class="label">Total miles</div><div class="v amber num">${mi1(T.work+T.home)}</div></div>
+    <div class="kpi"><div class="label">Deductible mi</div><div class="v num">${mi1(ded)}</div></div>
+    <div class="kpi"><div class="label">Deduction</div><div class="v num">${money0(ded*S.cfg.rate)}</div></div></div>`;
   if(T.pending)h+=`<div class="banner"><b>${T.pending} leg${T.pending>1?"s":""}</b> this year still have no miles, so these totals are low until they're filled in.</div>`;
   h+=`<div class="card tablewrap"><table><thead><tr><th>Month</th><th>Days</th><th>Visits</th><th>Between stops</th><th>Home legs</th><th>Total mi</th></tr></thead><tbody>`;
   months.forEach((m,i)=>{h+=`<tr><td>${MON[i]}</td><td>${m.days||"–"}</td><td>${m.visits||"–"}</td><td>${m.days?fmt1(m.work):"–"}</td><td>${m.days?fmt1(m.home):"–"}</td><td><b>${m.days?fmt1(m.work+m.home):"–"}</b>${m.pending?' <span style="color:var(--amber)">•</span>':""}</td></tr>`;});
@@ -491,7 +494,7 @@ view.addEventListener("click",e=>{
   if(ds.leg!=null){S.editLeg=+ds.leg;render();return;}
   if(ds.day){S.date=ds.day;return go("day");}
   if(ds.cal){S.calM+=+ds.cal;if(S.calM<1){S.calM=12;S.calY--;}if(S.calM>12){S.calM=1;S.calY++;}render();return;}
-  if(ds.yr){S.repYear+=+ds.yr;render();return;}
+  if(ds.yr){S.repYear+=+ds.yr;S.repYearPicked=true;render();return;}
   if(ds.edit){S.editPatient=ds.edit;render();window.scrollTo(0,0);return;}
   if(ds.fix){if(ds.fix==="home"||ds.fix==="office")return go("setup");S.editPatient=ds.fix;return go("pts");}
   if(ds.street){useStreet(ds.street);return;}
@@ -600,7 +603,10 @@ function applyStore(){
   const P={},D={},X={};let cfg={};
   Object.keys(store).forEach(p=>{const i=p.indexOf("/"),c=p.slice(0,i),id=p.slice(i+1),d=store[p];
     if(c==="patients")P[id]=d;else if(c==="days")D[id]=d;else if(c==="dist")X[id]=d;else if(p==="config/main")cfg=d;});
-  S.patients=P;S.days=D;S.dist=X;S.cfg=Object.assign({},DEF_CFG,cfg);}
+  S.patients=P;S.days=D;S.dist=X;S.cfg=Object.assign({},DEF_CFG,cfg);
+  // open the report on the latest year that has trips (on Jan 1 the new year is still empty)
+  if(!S.repYearPicked){const cy=new Date().getFullYear();const ys=Object.keys(D).map(k=>+k.slice(0,4)).filter(y=>y<=cy);
+    if(ys.length&&!ys.includes(cy))S.repYear=Math.max(...ys);}}
 function fetchAll(){let rows=[];
   const page=from=>sb.from("docs").select("path,data").like("path",PFX+"%").order("path").range(from,from+999)
     .then(r=>{chk(r);rows=rows.concat(r.data);return r.data.length===1000?page(from+1000):rows;});
