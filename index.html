@@ -130,6 +130,11 @@ input[type=text],input[type=number],input[type=date],select,textarea{width:100%;
 
 /* tables */
 .tablewrap{overflow-x:auto}
+.qlist{display:grid;gap:10px}.qrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.qhead{white-space:nowrap}.qhead b{font-family:var(--font-display);font-size:20px;letter-spacing:.04em}
+.qin{display:flex;align-items:center;gap:6px}.qin input{text-align:right;min-width:0}
+.qsub{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.qtot{display:grid;gap:6px}.qtot>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.qtot b{font-size:17px;white-space:nowrap}.qtot>div:last-child b{font-family:var(--font-display);font-size:26px;letter-spacing:.02em}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
@@ -197,7 +202,7 @@ function rateFor(iso){let r=IRS_RATES[0][1];for(const [d,v] of IRS_RATES)if(iso>
 function rateNote(y){const l=IRS_RATES.filter(x=>x[0].startsWith(y+"-"));if(!l.length)return "$"+rateFor(y+"-12-31")+"/mi";
   return l.map((x,i)=>(l.length>1?MON[+x[0].slice(5,7)-1]+" on: ":"")+(x[1]*100).toFixed(1).replace(/\.0$/,"")+"¢").join(", ");}
 const DEF_CFG={rate:0.725,home:"",office:"",includeHome:true,defStart:"home",defEnd:"home",purpose:"Home health PT visit – Luna PT"};
-const S={db:null,patients:{},days:{},dist:{},cfg:Object.assign({},DEF_CFG),
+const S={db:null,patients:{},days:{},dist:{},earn:{},cfg:Object.assign({},DEF_CFG),
   tab:"day",date:todayISO(),calY:0,calM:0,repYear:new Date().getFullYear(),
   search:"",editLeg:null,editPatient:null,ready:{p:false,d:false,x:false,c:false},failed:false,showArchived:false,
   geo:{busy:false,msg:"",fail:{},err:""}};
@@ -459,12 +464,26 @@ function viewRep(){
   h+=`<div class="card tablewrap"><table><thead><tr><th>Month</th><th>Days</th><th>Visits</th><th>Between stops</th><th>Home legs</th><th>Total mi</th></tr></thead><tbody>`;
   months.forEach((m,i)=>{h+=`<tr><td>${MON[i]}</td><td>${m.days||"–"}</td><td>${m.visits||"–"}</td><td>${m.days?fmt1(m.work):"–"}</td><td>${m.days?fmt1(m.home):"–"}</td><td><b>${m.days?fmt1(m.work+m.home):"–"}</b>${m.pending?' <span style="color:var(--amber)">•</span>':""}</td></tr>`;});
   h+=`</tbody><tfoot><tr><td>Total</td><td>${T.days}</td><td>${T.visits}</td><td>${fmt1(T.work)}</td><td>${fmt1(T.home)}</td><td>${fmt1(T.work+T.home)}</td></tr></tfoot></table></div>
+    ${earnHTML(y,months)}
     <div class="row"><button class="btn primary" data-act="csv">Export ${y} log (CSV)</button></div>
     <p class="muted small" id="csvNote">The CSV lists every day with date, route by patient, business purpose and miles per type: the log the IRS asks for. Deduction uses the IRS rate for each date (${y}: ${rateNote(y)}) ${S.cfg.includeHome?"and includes":"and leaves out"} home legs (change in Setup).</p>
     <div id="csvFallback"></div></section>`;
   return h;
 }
 
+function earnHTML(y,months){
+  const E=S.earn[y]||{};let tE=0,tD=0;
+  let h=`<div class="card stack"><h3>Earnings by quarter</h3><p class="muted small" style="margin:0">What Luna PT paid you each quarter (1099 income). Mileage uses the IRS rate for each trip's date.</p><div class="qlist">`;
+  [["q1","Jan–Mar"],["q2","Apr–Jun"],["q3","Jul–Sep"],["q4","Oct–Dec"]].forEach(([q,lab],i)=>{
+    const ded=months.slice(i*3,i*3+3).reduce((a,m)=>a+m.usd,0);const e=typeof E[q]==="number"?E[q]:null;tD+=ded;if(e!=null)tE+=e;
+    h+=`<div class="qrow"><div class="qhead"><b>Q${i+1}</b> <span class="muted small">${lab}</span></div>
+      <label class="qin"><span>$</span><input type="number" inputmode="decimal" step="0.01" min="0" data-earn="${q}" value="${e!=null?e.toFixed(2):""}" placeholder="Earnings" aria-label="Q${i+1} ${y} earnings"></label>
+      <div class="qsub small num"><span class="muted">Mileage −${money(ded)}</span><span>${e!=null?"Net <b>"+money(e-ded)+"</b>":""}</span></div></div>`;});
+  h+=`</div><div class="qtot num"><div><div class="label">Earnings</div><b>${money(tE)}</b></div><div><div class="label">Mileage</div><b>−${money(tD)}</b></div><div><div class="label">Net</div><b style="color:var(--accent)">${money(tE-tD)}</b></div></div></div>`;
+  return h;}
+function saveEarn(q,val){const y=S.repYear;const cur=Object.assign({},S.earn[y]||{});const v=parseFloat(val);
+  if(val===""||isNaN(v))delete cur[q];else cur[q]=Math.round(v*100)/100;S.earn[y]=cur;
+  write("earnings/"+y,()=>setDoc("earnings/"+y,cur));render();toast("Saved Q"+q.slice(1)+" "+y+" earnings");}
 function viewSetup(){
   const c=S.cfg;
   const opt=(v,list)=>list.map(o=>`<option value="${o[0]}" ${v===o[0]?"selected":""}>${o[1]}</option>`).join("");
@@ -539,6 +558,7 @@ view.addEventListener("change",e=>{
   if(id==="startSel")saveDay(S.date,{start:e.target.value,manual:{}});
   if(id==="endSel")saveDay(S.date,{end:e.target.value,manual:{}});
   if(id==="legInput")commitLeg(e.target.value);
+  if(e.target.dataset&&e.target.dataset.earn)saveEarn(e.target.dataset.earn,e.target.value);
 });
 view.addEventListener("keydown",e=>{if(e.target.id==="legInput"&&e.key==="Enter"){e.preventDefault();commitLeg(e.target.value);}if(e.target.id==="legInput"&&e.key==="Escape"){S.editLeg=null;render();}});
 view.addEventListener("focusout",e=>{if(e.target.id==="legInput"&&S.editLeg!=null)setTimeout(()=>{if(S.editLeg!=null)commitLeg(e.target.value);},0);});
@@ -615,10 +635,10 @@ function newId(){const a="abcdefghijklmnopqrstuvwxyz0123456789";let s="";const r
 function allReady(){return loaded;}
 let autoT;function autoSoon(){clearTimeout(autoT);autoT=setTimeout(()=>autoMiles(),500);}
 function applyStore(){
-  const P={},D={},X={};let cfg={};
+  const P={},D={},X={},E={};let cfg={};
   Object.keys(store).forEach(p=>{const i=p.indexOf("/"),c=p.slice(0,i),id=p.slice(i+1),d=store[p];
-    if(c==="patients")P[id]=d;else if(c==="days")D[id]=d;else if(c==="dist")X[id]=d;else if(p==="config/main")cfg=d;});
-  S.patients=P;S.days=D;S.dist=X;S.cfg=Object.assign({},DEF_CFG,cfg);
+    if(c==="patients")P[id]=d;else if(c==="days")D[id]=d;else if(c==="dist")X[id]=d;else if(c==="earnings")E[id]=d;else if(p==="config/main")cfg=d;});
+  S.patients=P;S.days=D;S.dist=X;S.earn=E;S.cfg=Object.assign({},DEF_CFG,cfg);
   // open the report on the latest year that has trips (on Jan 1 the new year is still empty)
   if(!S.repYearPicked){const cy=new Date().getFullYear();const ys=Object.keys(D).map(k=>+k.slice(0,4)).filter(y=>y<=cy);
     if(ys.length&&!ys.includes(cy))S.repYear=Math.max(...ys);}}
