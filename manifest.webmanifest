@@ -1,0 +1,22 @@
+{
+ "name": "Luna PT Mileage",
+ "short_name": "Luna Miles",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f9f3fd",
+ "theme_color": "#974ebc",
+ "icons": [
+  {
+   "src": "apple-touch-icon.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ]
+}

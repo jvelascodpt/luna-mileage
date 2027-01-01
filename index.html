@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Luna Mileage</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Luna Miles">
+<meta name="theme-color" content="#f9f3fd">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,800&display=swap">
+<style>
+/* Layout: one phone-width column, sticky date header, fixed bottom tab bar. Moonlit navy + road-sign amber for miles. */
+:root{
+  /* Luna PT brand: purple #974ebc (primary), teal #2facbf family (miles). Serif display for a luxe, bold feel. */
+  --bg:#f9f3fd; --surface:#ffffff; --sunk:#f2eaf7; --line:#eadcf2;
+  --fg:#2a1535; --muted:#6f5a7d; --accent:#974ebc; --accent-soft:#f2eaf7; --deep:#391d47;
+  --amber:#1f7387; --amber-soft:#e3f5f7; --ok:#1d7a4c; --warn:#b3412a; --warn-soft:#fde7e7;
+  --font-display:"Playfair Display",Didot,"Bodoni 72",Georgia,serif;
+  --font-body:Manrope,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#1a0f22; --surface:#251733; --sunk:#2f1e40; --line:#3f2a52;
+  --fg:#f6eefb; --muted:#b9a5c8; --accent:#c195d7; --accent-soft:#391d47; --deep:#120a18;
+  --amber:#63c1cf; --amber-soft:#103a44; --ok:#5fd39a; --warn:#f68686; --warn-soft:#3b1a1f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1a0f22; --surface:#251733; --sunk:#2f1e40; --line:#3f2a52;
+  --fg:#f6eefb; --muted:#b9a5c8; --accent:#c195d7; --accent-soft:#391d47; --deep:#120a18;
+  --amber:#63c1cf; --amber-soft:#103a44; --ok:#5fd39a; --warn:#f68686; --warn-soft:#3b1a1f; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;font-weight:500;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 calc(84px + env(safe-area-inset-bottom,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:640px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-display);font-weight:800;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h2{font-size:24px}
+h3{font-size:18px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 16px;font-weight:700}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);box-shadow:0 6px 16px -8px var(--accent)}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--warn);border-color:var(--warn)}
+.btn:disabled{opacity:.5;cursor:default}
+input[type=text],input[type=number],input[type=date],select,textarea{width:100%;border:1px solid var(--line);background:var(--surface);
+  border-radius:10px;padding:10px 12px}
+.field{display:grid;gap:6px}
+.stack{display:grid;gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:0 10px 30px -22px var(--accent)}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:14px 10px}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.brand h1{font-size:26px;font-weight:900;letter-spacing:-.02em;color:var(--accent)}
+.brand h1 span{font-family:var(--font-body);font-size:11px;font-weight:800;letter-spacing:.28em;text-transform:uppercase;color:var(--amber);margin-left:8px;vertical-align:middle}
+.status{font-size:12px;color:var(--muted)}
+
+/* tabs */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(5,1fr);
+  padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.tabs button{border:0;background:none;padding:8px 2px;border-radius:12px;font-size:12px;font-weight:700;color:var(--muted);display:grid;justify-items:center;gap:3px}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-selected=true]{color:var(--accent);background:var(--accent-soft)}
+
+/* banner */
+.banner{border-radius:var(--r);padding:12px 14px;background:var(--amber-soft);color:var(--fg);font-size:14px;border:1px solid var(--amber)}
+.banner b{color:var(--amber)}
+.notice{border-radius:var(--r);padding:14px;background:var(--warn-soft);border:1px solid var(--warn)}
+
+/* day */
+.datebar{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}
+.datebar .arrow{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:20px;line-height:1}
+.dayname{font-family:var(--font-display);font-size:28px;font-weight:900;letter-spacing:-.01em}
+.total{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.total .big{font-family:var(--font-display);font-size:44px;font-weight:900;line-height:1.05;color:var(--accent)}
+.total .big small{font-size:15px;color:var(--muted);font-weight:500}
+.split{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.route{list-style:none;margin:0;padding:0;display:grid}
+.route li{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:8px 0}
+.stopdot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--accent);color:var(--bg)}
+.stopdot.end{background:var(--sunk);color:var(--muted)}
+.stopname{font-weight:800;min-width:0}
+.stopname .addr{display:block;font-weight:400;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.stopbtns{display:flex;gap:4px}
+.icon{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:15px;line-height:1;color:var(--muted)}
+.leg{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.leg .rail{justify-self:center;width:2px;height:26px;background:var(--line)}
+.legmi{border:1px dashed var(--line);background:none;border-radius:8px;padding:3px 8px;font-variant-numeric:tabular-nums;color:var(--fg);font-size:13px}
+.legmi.pending{color:var(--amber);border-color:var(--amber)}
+.legmi.manual{border-style:solid;border-color:var(--accent);color:var(--accent)}
+.legmi input{width:70px;padding:2px 6px;border-radius:6px}
+.endsel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.picker{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.picker button{display:grid;grid-template-columns:1fr auto;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 14px}
+.picker button:last-child{border-bottom:0}
+.picker button:active{background:var(--accent-soft)}
+.picker .pi{font-weight:800;font-family:var(--font-display);font-size:19px}
+.picker .pa{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.picker .plus{color:var(--accent);font-weight:700;font-size:20px;align-self:center}
+.picker .in{color:var(--muted);font-size:12px;align-self:center}
+.empty{padding:20px;text-align:center;color:var(--muted)}
+
+/* calendar */
+.calhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .dow{font-size:11px;text-align:center;color:var(--muted);font-weight:600;padding-bottom:4px}
+.cal button{aspect-ratio:1/1.05;max-width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:4px;display:grid;align-content:space-between;justify-items:start;text-align:left;min-width:0}
+.cal button.out{visibility:hidden}
+.cal .d{font-size:13px;font-weight:800}
+.cal .m{font-size:11px;font-weight:800;color:var(--amber);font-variant-numeric:tabular-nums}
+.cal button.has{background:var(--accent-soft);border-color:var(--accent)}
+.cal button.has .m{color:var(--accent)}
+.cal button.today{outline:2px solid var(--accent);outline-offset:-2px}
+.cal button.pend .m::after{content:" •";color:var(--warn)}
+
+/* tables */
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:800}
+tfoot td{font-weight:700;border-bottom:0}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.kpi .v{font-family:var(--font-display);font-size:26px;font-weight:900}
+.kpi .v.amber{color:var(--accent)}
+
+/* patients */
+.plist{display:grid;gap:8px}
+.prow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.prow .pi{font-weight:800;font-family:var(--font-display);font-size:19px}
+.chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sunk);color:var(--muted);margin-left:6px;vertical-align:middle}
+.chip.pend{background:var(--amber-soft);color:var(--amber)}
+.toggle{display:flex;gap:10px;align-items:flex-start}
+.toggle input{width:20px;height:20px;margin-top:2px;flex:none}
+details summary{cursor:pointer;font-weight:600}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:13px;z-index:9}
+@media (prefers-reduced-motion:no-preference){.picker button,.btn{transition:background .15s}}
+.auth{max-width:380px;margin:30px auto}
+.auth input[type=email],.auth input[type=password]{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px}
+.auth .err{color:var(--warn);font-size:14px;min-height:1.2em}
+body.signedout .tabs{visibility:hidden}
+.banner .btn{padding:4px 10px;margin-top:6px}
+</style>
+</head><body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Luna PT<span>Mileage</span></h1><span class="status" id="status">Connecting…</span></div>
+  </header>
+  <main id="view" class="stack"><div class="card empty">Loading your mileage log…</div></main>
+</div>
+
+<nav class="tabs" role="tablist" id="tabs">
+  <button role="tab" data-tab="day" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Day</button>
+  <button role="tab" data-tab="cal" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</button>
+  <button role="tab" data-tab="pts" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.4 3.4 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg>Patients</button>
+  <button role="tab" data-tab="rep" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M5 20V10M10 20V4M15 20v-7M20 20V8"/></svg>Report</button>
+  <button role="tab" data-tab="setup" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Setup</button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function(){
+"use strict";
+const DEF_CFG={rate:0.725,home:"",office:"",includeHome:true,defStart:"home",defEnd:"home",purpose:"Home health PT visit – Luna PT"};
+const S={db:null,patients:{},days:{},dist:{},cfg:Object.assign({},DEF_CFG),
+  tab:"day",date:todayISO(),calY:0,calM:0,repYear:new Date().getFullYear(),
+  search:"",editLeg:null,editPatient:null,ready:{p:false,d:false,x:false,c:false},failed:false,showArchived:false,
+  geo:{busy:false,msg:"",fail:{},err:""}};
+{const t=todayISO().split("-");S.calY=+t[0];S.calM=+t[1];}
+
+const view=document.getElementById("view"), statusEl=document.getElementById("status");
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function todayISO(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function parseISO(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d);}
+function toISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function addDays(s,n){const d=parseISO(s);d.setDate(d.getDate()+n);return toISO(d);}
+const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONF=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const fmt1=n=>(Math.round(n*10)/10).toFixed(1);
+const money=n=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+let toastT;function toast(msg){let t=document.querySelector(".toast");if(!t){t=document.createElement("div");t.className="toast";t.setAttribute("role","status");document.body.appendChild(t);}t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200);}
+
+/* ---------- points + distances ---------- */
+function ptLabel(id){if(id==="home")return"Home";if(id==="office")return"Luna office";const p=S.patients[id];return p?p.label:"(removed)";}
+function ptAddr(id){if(id==="home")return S.cfg.home||"";if(id==="office")return S.cfg.office||"";const p=S.patients[id];return p?p.address||"":"";}
+function norm(a){return String(a||"").trim().toLowerCase().replace(/\s+/g," ");}
+function distReady(id){const d=S.dist[id];return !!(d&&ptAddr(id)&&norm(d.addr)===norm(ptAddr(id)));}
+function miles(a,b){if(a===b)return 0;if(!distReady(a)||!distReady(b))return null;
+  const x=S.dist[a].m&&S.dist[a].m[b], y=S.dist[b].m&&S.dist[b].m[a];
+  const v=(typeof x==="number")?x:(typeof y==="number"?y:null);return v;}
+function dayRoute(day){
+  const pts=[];const st=day.start||S.cfg.defStart, en=day.end||S.cfg.defEnd;
+  if(st!=="none")pts.push(st);(day.stops||[]).forEach(s=>pts.push(s));if(en!=="none"&&(day.stops||[]).length)pts.push(en);
+  const legs=[];let work=0,home=0,pending=0;
+  for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];
+    const man=day.manual&&typeof day.manual[i]==="number"?day.manual[i]:null;
+    const auto=miles(a,b);const v=man!=null?man:auto;const kind=(a==="home"||b==="home")?"home":"work";
+    if(v==null)pending++;else if(kind==="home")home+=v;else work+=v;
+    legs.push({a,b,i,v,auto,manual:man!=null,kind});}
+  return{pts,legs,work,home,pending,total:work+home,deduct:work+(S.cfg.includeHome?home:0)};
+}
+function allPoints(){const ids=["home"];if(S.cfg.office)ids.push("office");return ids.concat(Object.keys(S.patients)).filter(id=>ptAddr(id));}
+function pendingPoints(){return allPoints().filter(id=>!distReady(id));}
+
+/* ---------- automatic miles ----------
+   New or changed address -> find it on the map (US Census, then OpenStreetMap with the house number
+   checked) -> driving miles to every other point (OSRM) -> save dist/<id> for it and add it to the others. */
+const SD_BOX=(lat,lng)=>lat>=32.5&&lat<=33.5&&lng>=-117.6&&lng<=-116.0;
+let jsonpN=0;
+function jsonp(url,ms){return new Promise((res,rej)=>{const cb="__lunaCb"+(++jsonpN);const s=document.createElement("script");
+  const t=setTimeout(()=>{clean();rej(new Error("timeout"));},ms||15000);
+  function clean(){clearTimeout(t);delete window[cb];s.remove();}
+  window[cb]=d=>{clean();res(d);};s.onerror=()=>{clean();rej(new Error("load"));};
+  s.src=url+(url.includes("?")?"&":"?")+"format=jsonp&callback="+cb;document.head.appendChild(s);});}
+async function census(q){
+  const d=await jsonp("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&address="+encodeURIComponent(q));
+  let m=(d&&d.result&&d.result.addressMatches)||[];const inSD=m.filter(x=>SD_BOX(x.coordinates.y,x.coordinates.x));if(inSD.length)m=inSD;
+  return m.length?{lat:m[0].coordinates.y,lng:m[0].coordinates.x,how:"exact",found:m[0].matchedAddress}:null;}
+async function nominatim(params){
+  const u="https://nominatim.openstreetmap.org/search?format=json&limit=3&countrycodes=us&addressdetails=1&"+new URLSearchParams(params);
+  const r=await fetch(u,{headers:{"Accept":"application/json"}});if(!r.ok)throw new Error("nominatim "+r.status);return r.json();}
+const hasState=a=>/\bCA\b|\bCalifornia\b|\b\d{5}\b/i.test(a);
+async function geocode(addr){
+  const tries=hasState(addr)?[addr]:[addr+", CA",addr+", San Diego, CA"];
+  for(const q of tries){try{const h=await census(q);if(h)return h;}catch(e){console.warn("census",e);}}
+  const num=(addr.match(/^\s*(\d+)/)||[])[1];
+  const d=await nominatim({q:hasState(addr)?addr:addr+", San Diego County, California"});
+  const hit=d.find(x=>(!num||(x.address&&x.address.house_number===num))&&SD_BOX(+x.lat,+x.lon));
+  return hit?{lat:+hit.lat,lng:+hit.lon,how:"exact",found:hit.display_name}:null;}
+async function streetOnly(addr){ // approximate: the middle of the street, in San Diego County
+  const street=addr.replace(/^\s*\d+[A-Za-z]?\s+/,"").split(",")[0].trim();
+  const d=await nominatim({street,county:"San Diego County",state:"California"});
+  const hit=d.find(x=>SD_BOX(+x.lat,+x.lon));return hit?{lat:+hit.lat,lng:+hit.lon,how:"street",found:hit.display_name}:null;}
+async function osrmPairs(a,others){ // a:{lat,lng}; others:[{id,lat,lng}] -> {id: miles}
+  const out={};for(let i=0;i<others.length;i+=90){const chunk=others.slice(i,i+90);
+    const coords=[a].concat(chunk).map(p=>p.lng.toFixed(6)+","+p.lat.toFixed(6)).join(";");
+    const r=await fetch("https://router.project-osrm.org/table/v1/driving/"+coords+"?annotations=distance");
+    const d=await r.json();if(d.code!=="Ok")throw new Error("osrm "+d.code);
+    chunk.forEach((p,j)=>{const x=d.distances[0][j+1],y=d.distances[j+1][0];const v=x!=null&&y!=null?(x+y)/2:(x!=null?x:y);
+      if(v!=null)out[p.id]=Math.round(v/1609.344*10)/10;});}
+  return out;}
+function knownCoords(id){const pin=pins[norm(ptAddr(id))];if(pin)return pin;const d=S.dist[id];if(d&&typeof d.lat==="number"&&norm(d.addr)===norm(ptAddr(id)))return{lat:d.lat,lng:d.lng,how:d.how||"exact"};
+  // same address already located under another point (e.g. two patients in one house)
+  const a=norm(ptAddr(id));for(const k in S.dist){const o=S.dist[k];if(o&&typeof o.lat==="number"&&norm(o.addr)===a)return{lat:o.lat,lng:o.lng,how:o.how||"exact"};}
+  return null;}
+async function autoMiles(force){
+  const G=S.geo;if(G.busy||!S.db||!allReady())return;
+  const need=pendingPoints().filter(id=>force||!G.fail[norm(ptAddr(id))]);if(!need.length)return;
+  G.busy=true;G.err="";G.msg="Working out miles for "+need.length+" address"+(need.length>1?"es":"")+"…";render(true);
+  try{
+    const located={};allPoints().forEach(id=>{if(distReady(id)&&typeof S.dist[id].lat==="number")located[id]={id,lat:S.dist[id].lat,lng:S.dist[id].lng};});
+    const fresh=[];
+    for(const id of need){const addr=ptAddr(id);G.msg="Finding "+ptLabel(id)+" on the map…";render(true);
+      let c=knownCoords(id);if(!c){try{c=await geocode(addr);}catch(e){console.warn(e);c=null;}}
+      if(!c){G.fail[norm(addr)]=true;continue;}
+      delete G.fail[norm(addr)];fresh.push({id,addr,lat:c.lat,lng:c.lng,how:c.how});located[id]={id,lat:c.lat,lng:c.lng};}
+    if(!fresh.length)return;
+    const writes={};const stamp=new Date().toISOString();
+    for(const p of fresh){G.msg="Measuring drives from "+ptLabel(p.id)+"…";render(true);
+      const others=Object.values(located).filter(o=>o.id!==p.id);
+      const m=others.length?await osrmPairs(p,others):{};
+      writes[p.id]={addr:p.addr,lat:p.lat,lng:p.lng,how:p.how,m,updated:stamp};
+      for(const oid in m){const base=writes[oid]||JSON.parse(JSON.stringify(S.dist[oid]||{}));base.m=Object.assign({},base.m||{},{[p.id]:m[oid]});writes[oid]=base;}}
+    Object.keys(writes).forEach(id=>{S.dist[id]=writes[id];});
+    await bulkSet(Object.keys(writes).map(id=>["dist/"+id,writes[id]]));
+    toast("Miles updated for "+fresh.map(p=>ptLabel(p.id)).join(", "));
+  }catch(e){console.error(e);G.err="Couldn't reach the map service. It'll try again next time you open the app.";}
+  finally{G.busy=false;G.msg="";render(true);}
+}
+async function useStreet(id){
+  const G=S.geo;if(G.busy)return;G.busy=true;G.msg="Looking up the street…";render(true);
+  let c=null;try{c=await streetOnly(ptAddr(id));}catch(e){console.warn(e);}
+  G.busy=false;G.msg="";
+  if(!c){toast("Couldn't find that street either. Check the address.");render(true);return;}
+  pins[norm(ptAddr(id))]={lat:c.lat,lng:c.lng,how:"street"};delete G.fail[norm(ptAddr(id))];
+  autoMiles(true);}
+const pins={}; // approximate spots picked this session; saved for good on the dist doc once measured
+
+/* ---------- writes (one at a time per doc) ---------- */
+const chains={};
+function write(path,fn){const prev=chains[path]||Promise.resolve();const next=prev.then(fn).catch(e=>{console.error(e);
+  toast(e&&e.code==="quota_exceeded"?"Storage is full — delete old entries":"Couldn't save. Check your connection.");});chains[path]=next;return next;}
+function saveDay(date,patch){const cur=Object.assign({date,stops:[],start:S.cfg.defStart,end:S.cfg.defEnd,manual:{}},S.days[date]||{},patch);
+  if(cur.stops.length===0&&!cur.note){delete S.days[date];render();return write("days/"+date,()=>delDoc("days/"+date));}
+  S.days[date]=cur;render();const body=JSON.parse(JSON.stringify(cur));body.updated=new Date().toISOString();
+  return write("days/"+date,()=>setDoc("days/"+date,body));}
+function saveCfg(patch){Object.assign(S.cfg,patch);render();const body=Object.assign({},S.cfg);const w=write("config/main",()=>setDoc("config/main",body));autoSoon();return w;}
+
+/* ---------- views ---------- */
+function bannerHTML(){
+  if(!S.cfg.home)return `<div class="banner">Add your <b>home address</b> in <button class="btn ghost" data-go="setup" style="padding:2px 8px">Setup</button> so trips can start and end there.</div>`;
+  const G=S.geo;
+  if(G.busy)return `<div class="banner" role="status">${esc(G.msg||"Working out miles…")}</div>`;
+  const p=pendingPoints();if(!p.length)return"";
+  const failed=p.filter(id=>G.fail[norm(ptAddr(id))]);
+  let h="";
+  failed.forEach(id=>{h+=`<div class="banner"><b>Couldn't find ${esc(ptLabel(id))}'s address</b> (${esc(ptAddr(id))}). Check the spelling or add the city and ZIP in Patients, or use the middle of the street (close enough for most streets).<br>
+    <button class="btn" data-fix="${esc(id)}">Edit address</button> <button class="btn" data-street="${esc(id)}">Use street location</button></div>`;});
+  const waiting=p.length-failed.length;
+  if(waiting)h+=`<div class="banner"><b>${waiting} address${waiting>1?"es":""}</b> waiting for miles. ${G.err?esc(G.err):"They'll fill in automatically."} <button class="btn" data-act="retrymiles">Try now</button></div>`;
+  return h;
+}
+function usage(){const last={},count={};Object.values(S.days).forEach(d=>(d.stops||[]).forEach(id=>{count[id]=(count[id]||0)+1;if(!last[id]||d.date>last[id])last[id]=d.date;}));return{last,count};}
+
+function viewDay(){
+  const date=S.date, d=parseISO(date), day=S.days[date]||{date,stops:[],start:S.cfg.defStart,end:S.cfg.defEnd,manual:{}};
+  const R=dayRoute(day);const stops=day.stops||[];
+  const isToday=date===todayISO();
+  let h=bannerHTML();
+  h+=`<section class="stack"><div class="datebar">
+      <button class="arrow" data-act="prev" aria-label="Previous day">‹</button>
+      <div style="text-align:center;min-width:0"><div class="dayname">${DOW[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}</div>
+        <div class="row" style="justify-content:center;gap:6px;margin-top:4px"><input type="date" id="datePick" value="${date}" min="2026-01-01" style="width:auto;padding:4px 8px">${isToday?"":`<button class="btn ghost" data-act="today" style="padding:4px 10px">Today</button>`}</div></div>
+      <button class="arrow" data-act="next" aria-label="Next day">›</button></div>`;
+  h+=`<div class="card stack"><div class="total"><div><div class="label">Miles this day</div>
+      <div class="big num">${fmt1(R.total)} <small>mi</small></div></div>
+      <div style="text-align:right"><div class="label">Deduction</div><div class="num" style="font-weight:700;font-size:18px">${money(R.deduct*S.cfg.rate)}</div></div></div>
+      <div class="split num"><span>Between stops: <b>${fmt1(R.work)}</b> mi</span><span>Home legs: <b>${fmt1(R.home)}</b> mi</span>${R.pending?`<span style="color:var(--amber)">${R.pending} leg${R.pending>1?"s":""} need miles</span>`:""}</div>`;
+  if(!stops.length){h+=`<div class="empty">No patients logged for this day.<br>Tap names below in the order you saw them.</div>`;}
+  else{
+    h+=`<ol class="route">`;
+    const startOn=(day.start||S.cfg.defStart)!=="none", endOn=(day.end||S.cfg.defEnd)!=="none";
+    R.pts.forEach((id,idx)=>{
+      const stopIdx=idx-(startOn?1:0);
+      const endpoint=(startOn&&idx===0)||(endOn&&idx===R.pts.length-1);
+      h+=`<li><span class="stopdot ${endpoint?"end":""}">${endpoint?(idx===0?"S":"E"):stopIdx+1}</span>
+        <span class="stopname">${esc(ptLabel(id))}<span class="addr">${esc(ptAddr(id)||"No address yet")}</span></span>
+        ${endpoint?"<span></span>":`<span class="stopbtns"><button class="icon" data-up="${stopIdx}" aria-label="Move up" ${stopIdx===0?"disabled":""}>↑</button><button class="icon" data-rm="${stopIdx}" aria-label="Remove">✕</button></span>`}</li>`;
+      const L=R.legs[idx];
+      if(L){let inner;
+        if(S.editLeg===L.i){inner=`<span class="legmi manual"><input type="number" step="0.1" min="0" id="legInput" value="${L.v==null?"":L.v}" aria-label="Miles for this leg"></span>`;}
+        else inner=`<button class="legmi ${L.manual?"manual":(L.v==null?"pending":"")}" data-leg="${L.i}" title="Tap to type miles">${L.v==null?"needs miles":fmt1(L.v)+" mi"}${L.manual?" ✎":""}</button>`;
+        h+=`<li class="leg" aria-hidden="false"><span class="rail"></span><span>${L.kind==="home"?"Home leg":"Drive"}</span>${inner}</li>`;}
+    });
+    h+=`</ol>`;
+    if(R.pending)h+=`<p class="small muted" style="margin:0">Miles for new addresses fill in automatically once the address is found. Or tap <b>needs miles</b> to type the number yourself.</p>`;
+  }
+  const opts=(v)=>[["home","Home"],["office","Luna office"],["none","None"]].filter(o=>o[0]!=="office"||S.cfg.office).map(o=>`<option value="${o[0]}" ${v===o[0]?"selected":""}>${o[1]}</option>`).join("");
+  h+=`<div class="endsel"><label class="field"><span class="label">Start from</span><select id="startSel">${opts(day.start||S.cfg.defStart)}</select></label>
+      <label class="field"><span class="label">End at</span><select id="endSel">${opts(day.end||S.cfg.defEnd)}</select></label></div>`;
+  if(Object.keys(day.manual||{}).length)h+=`<button class="btn ghost small" data-act="clearman">Use automatic miles again</button>`;
+  h+=`</div>`;
+  // picker
+  const U=usage();
+  let list=Object.entries(S.patients).filter(([id,p])=>!p.archived);
+  const q=S.search.trim().toLowerCase();
+  if(q)list=list.filter(([id,p])=>(p.label+" "+(p.address||"")).toLowerCase().includes(q));
+  list.sort((a,b)=>a[1].label.localeCompare(b[1].label,undefined,{sensitivity:"base"}));
+  h+=`<div class="stack" style="gap:8px"><div class="row" style="justify-content:space-between"><h3>Add a patient to this day</h3>
+      <button class="btn ghost small" data-act="copyprev">Copy last day</button></div>
+      <div class="row" style="gap:8px"><input type="text" id="search" placeholder="Search name or street" value="${esc(S.search)}" autocomplete="off" style="flex:1">${q?`<button class="btn ghost small" data-act="clearsearch">✕ Clear</button>`:""}</div>
+      ${q&&list.length?`<p class="muted" style="margin:0;font-size:13px">Showing ${list.length} of ${Object.values(S.patients).filter(p=>!p.archived).length} patients · <a href="#" data-act="clearsearch" style="color:var(--amber)">show all</a></p>`:""}
+      <div class="picker" role="list">`;
+  if(!Object.keys(S.patients).length)h+=`<div class="empty">No patients yet. <button class="btn" data-go="pts">Add patients</button></div>`;
+  else if(!list.length)h+=`<div class="empty">No match. <button class="btn" data-go="pts">Add a new patient</button></div>`;
+  else list.forEach(([id,p])=>{const n=stops.filter(s=>s===id).length;
+    h+=`<button data-add="${esc(id)}" role="listitem"><span><span class="pi">${esc(p.label)}</span><br><span class="pa">${esc(p.address||"")}</span></span>${n?`<span class="in">✓ added</span>`:`<span class="plus" aria-hidden="true">+</span>`}</button>`;});
+  h+=`</div></div></section>`;
+  return h;
+}
+
+function viewCal(){
+  const y=S.calY,m=S.calM;const first=new Date(y,m-1,1),days=new Date(y,m,0).getDate();
+  let tot=0,n=0;
+  let h=`<section class="stack"><div class="calhead"><button class="btn" data-cal="-1" aria-label="Previous month">‹</button><h2>${MONF[m-1]} ${y}</h2><button class="btn" data-cal="1" aria-label="Next month">›</button></div>`;
+  let g=`<div class="cal">`+DOW.map(x=>`<div class="dow">${x[0]}</div>`).join("");
+  for(let i=0;i<first.getDay();i++)g+=`<button class="out" tabindex="-1" aria-hidden="true"></button>`;
+  for(let dd=1;dd<=days;dd++){const iso=y+"-"+String(m).padStart(2,"0")+"-"+String(dd).padStart(2,"0");const day=S.days[iso];
+    let cls="",mi="";if(day&&(day.stops||[]).length){const R=dayRoute(day);tot+=R.total;n++;cls="has"+(R.pending?" pend":"");mi=fmt1(R.total);}
+    if(iso===todayISO())cls+=" today";
+    g+=`<button class="${cls}" data-day="${iso}" aria-label="${MONF[m-1]} ${dd}${mi?", "+mi+" miles":""}"><span class="d">${dd}</span><span class="m">${mi}</span></button>`;}
+  g+=`</div>`;
+  h+=`<div class="kpis"><div class="kpi"><div class="label">Days logged</div><div class="v num">${n}</div></div>
+     <div class="kpi"><div class="label">Miles</div><div class="v amber num">${fmt1(tot)}</div></div>
+     <div class="kpi"><div class="label">At ${S.cfg.rate}/mi</div><div class="v num">${money(tot*S.cfg.rate)}</div></div></div>`;
+  h+=g+`<p class="muted small">Tap any day to log or edit it. Shaded days have patients; a dot means some miles are still pending.</p></section>`;
+  return h;
+}
+
+function viewPts(){
+  const U=usage();const ep=S.editPatient?S.patients[S.editPatient]:null;
+  let h=bannerHTML();
+  h+=`<section class="card stack"><h2>${ep?"Edit patient":"Add a patient"}</h2>
+    <p class="muted small" style="margin:0">First name and last initial. If two patients share both, add a short tag like the city.</p>
+    <form id="pform" class="stack" autocomplete="off">
+      <div class="row" style="flex-wrap:nowrap"><label class="field" style="flex:1;min-width:0"><span class="label">First name</span><input type="text" id="pFirst" maxlength="24" required placeholder="Maria" autocapitalize="words" value="${ep?esc(ep.first||""):""}"></label>
+      <label class="field" style="flex:0 0 96px"><span class="label">Last initial</span><input type="text" id="pLast" maxlength="2" required placeholder="G" autocapitalize="characters" value="${ep?esc(ep.lastInitial||""):""}"></label></div>
+      <div class="row"><label class="field" style="flex:1;min-width:0"><span class="label">Tag (optional)</span><input type="text" id="pTag" maxlength="24" placeholder="Oceanside" value="${ep?esc(ep.tag||""):""}"></label></div>
+      <label class="field"><span class="label">Home address</span><input type="text" id="pAddr" required placeholder="123 Main St, Oceanside, CA 92054" value="${ep?esc(ep.address||""):""}"></label>
+      <div class="row"><button class="btn primary" type="submit">${ep?"Save changes":"Add patient"}</button>${ep?`<button class="btn ghost" type="button" data-act="canceledit">Cancel</button>`:""}</div>
+    </form></section>`;
+  const all=Object.entries(S.patients).sort((a,b)=>a[1].label.localeCompare(b[1].label,undefined,{sensitivity:"base"}));
+  const act=all.filter(x=>!x[1].archived), arc=all.filter(x=>x[1].archived);
+  h+=`<section class="stack"><div class="row" style="justify-content:space-between"><h2>Patients <span class="muted num" style="font-size:15px">${act.length}</span></h2></div><div class="plist">`;
+  if(!act.length)h+=`<div class="card empty">Your patient list is empty. Add the first one above.</div>`;
+  act.forEach(([id,p])=>{h+=`<div class="prow"><div style="min-width:0"><span class="pi">${esc(p.label)}</span>${distReady(id)?(S.dist[id].how==="street"?`<span class="chip">approx. location</span>`:""):`<span class="chip pend">${S.geo.fail[norm(p.address)]?"address not found":"miles pending"}</span>`}${U.count[id]?`<span class="chip">${U.count[id]} visit${U.count[id]>1?"s":""}</span>`:""}
+      <div class="small muted" style="overflow-wrap:anywhere">${esc(p.address||"")}</div></div>
+      <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn small" data-edit="${esc(id)}">Edit</button><button class="btn small ghost" data-arch="${esc(id)}">Discharge</button></div></div>`;});
+  h+=`</div>`;
+  if(arc.length){h+=`<details ${S.showArchived?"open":""} id="arcDet"><summary>Discharged (${arc.length})</summary><div class="plist" style="margin-top:8px">`;
+    arc.forEach(([id,p])=>{h+=`<div class="prow"><div style="min-width:0"><span class="pi">${esc(p.label)}</span>${U.count[id]?`<span class="chip">${U.count[id]} visits</span>`:""}<div class="small muted" style="overflow-wrap:anywhere">${esc(p.address||"")}</div></div>
+      <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn small" data-unarch="${esc(id)}">Restore</button>${U.count[id]?"":`<button class="btn small danger" data-del="${esc(id)}">Delete</button>`}</div></div>`;});
+    h+=`</div><p class="muted small">Discharged patients leave the pick list but keep their past visits. A patient can only be deleted if they have no logged visits.</p></details>`;}
+  h+=`</section>`;
+  return h;
+}
+
+function yearData(y){
+  const months=MON.map(()=>({days:0,visits:0,work:0,home:0,pending:0}));
+  Object.values(S.days).forEach(d=>{if(!d.date||!d.date.startsWith(y+"-")||!(d.stops||[]).length)return;const m=+d.date.slice(5,7)-1;const R=dayRoute(d);
+    const M=months[m];M.days++;M.visits+=d.stops.length;M.work+=R.work;M.home+=R.home;M.pending+=R.pending;});
+  return months;
+}
+function viewRep(){
+  const y=S.repYear;const months=yearData(y);const T=months.reduce((a,m)=>({days:a.days+m.days,visits:a.visits+m.visits,work:a.work+m.work,home:a.home+m.home,pending:a.pending+m.pending}),{days:0,visits:0,work:0,home:0,pending:0});
+  const ded=(T.work+(S.cfg.includeHome?T.home:0));
+  let h=`<section class="stack"><div class="calhead"><button class="btn" data-yr="-1" aria-label="Previous year">‹</button><h2>${y} mileage log</h2><button class="btn" data-yr="1" aria-label="Next year">›</button></div>
+    <div class="kpis"><div class="kpi"><div class="label">Total miles</div><div class="v amber num">${fmt1(T.work+T.home)}</div></div>
+    <div class="kpi"><div class="label">Deductible mi</div><div class="v num">${fmt1(ded)}</div></div>
+    <div class="kpi"><div class="label">Deduction</div><div class="v num">${money(ded*S.cfg.rate)}</div></div></div>`;
+  if(T.pending)h+=`<div class="banner"><b>${T.pending} leg${T.pending>1?"s":""}</b> this year still have no miles, so these totals are low until they're filled in.</div>`;
+  h+=`<div class="card tablewrap"><table><thead><tr><th>Month</th><th>Days</th><th>Visits</th><th>Between stops</th><th>Home legs</th><th>Total mi</th></tr></thead><tbody>`;
+  months.forEach((m,i)=>{h+=`<tr><td>${MON[i]}</td><td>${m.days||"–"}</td><td>${m.visits||"–"}</td><td>${m.days?fmt1(m.work):"–"}</td><td>${m.days?fmt1(m.home):"–"}</td><td><b>${m.days?fmt1(m.work+m.home):"–"}</b>${m.pending?' <span style="color:var(--amber)">•</span>':""}</td></tr>`;});
+  h+=`</tbody><tfoot><tr><td>Total</td><td>${T.days}</td><td>${T.visits}</td><td>${fmt1(T.work)}</td><td>${fmt1(T.home)}</td><td>${fmt1(T.work+T.home)}</td></tr></tfoot></table></div>
+    <div class="row"><button class="btn primary" data-act="csv">Export ${y} log (CSV)</button></div>
+    <p class="muted small" id="csvNote">The CSV lists every day with date, route by patient, business purpose and miles per type: the log the IRS asks for. Deduction uses ${S.cfg.rate} $/mi ${S.cfg.includeHome?"and includes":"and leaves out"} home legs (change in Setup).</p>
+    <div id="csvFallback"></div></section>`;
+  return h;
+}
+
+function viewSetup(){
+  const c=S.cfg;
+  const opt=(v,list)=>list.map(o=>`<option value="${o[0]}" ${v===o[0]?"selected":""}>${o[1]}</option>`).join("");
+  const ends=[["home","Home"],["office","Luna office"],["none","None (start at first patient)"]];
+  return `<section class="card stack"><h2>Setup</h2>
+    <form id="cform" class="stack" autocomplete="off">
+    <label class="field"><span class="label">Your home address</span><input type="text" id="cHome" value="${esc(c.home)}" placeholder="Street, city, ZIP"></label>
+    <label class="field"><span class="label">Luna PT office (optional)</span><input type="text" id="cOffice" value="${esc(c.office)}" placeholder="Only if you sometimes start or end there"></label>
+    <div class="endsel"><label class="field"><span class="label">Days usually start</span><select id="cStart">${opt(c.defStart,ends)}</select></label>
+    <label class="field"><span class="label">Days usually end</span><select id="cEnd">${opt(c.defEnd,ends.map(e=>e[0]==="none"?["none","None (end at last patient)"]:e))}</select></label></div>
+    <label class="field"><span class="label">IRS rate ($ per mile)</span><input type="number" step="0.001" id="cRate" value="${c.rate}"></label>
+    <label class="field"><span class="label">Business purpose (goes in the export)</span><input type="text" id="cPurpose" value="${esc(c.purpose)}"></label>
+    <label class="toggle"><input type="checkbox" id="cInc" ${c.includeHome?"checked":""}><span><b>Count home legs in the deduction</b><br><span class="small muted">Home → first patient and last patient → home. Deductible only if your home office is your main place of business (see below). Both kinds of miles are always recorded either way.</span></span></label>
+    <div class="row"><button class="btn primary" type="submit">Save setup</button></div></form></section>
+  <section class="card stack small"><h3>Account</h3><p class="muted" style="margin:0">Signed in as ${esc(S.email||"")}. Same login as your Physique app.</p>
+    <div class="row"><button class="btn" data-act="signout">Sign out</button></div></section>
+  <section class="card stack small"><h3>Which miles count</h3>
+    <p style="margin:0"><b>Always deductible:</b> patient → patient, and Luna office → patient.</p>
+    <p style="margin:0"><b>Home → first patient and last patient → home:</b> deductible only if your home office is your <i>principal place of business</i> (you do your scheduling, notes and billing there and have no other regular office). Otherwise the IRS treats them as commuting.</p>
+    <p style="margin:0"><b>If Luna PT pays you on a W-2:</b> unreimbursed mileage is not deductible on your federal return, though California still allows it as an itemized deduction. If you're paid on a 1099, it goes on Schedule C.</p>
+    <p class="muted" style="margin:0">2026 IRS rate: 72.5¢ per mile. Confirm with your CPA before filing.</p></section>`;
+}
+
+const VIEWS={day:viewDay,cal:viewCal,pts:viewPts,rep:viewRep,setup:viewSetup};
+function render(fromSnap){
+  if(!S.db){return;}
+  if(fromSnap){const a=document.activeElement;if(a&&a.closest&&(a.closest("#pform")||a.closest("#cform")||a.id==="legInput"))return;}
+  const active=document.activeElement&&document.activeElement.id;const selS=active&&document.activeElement.selectionStart;
+  view.innerHTML=VIEWS[S.tab]();
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===S.tab)));
+  if(active==="search"){const s=document.getElementById("search");if(s){s.focus();try{s.setSelectionRange(selS,selS);}catch(e){}}}
+  const li=document.getElementById("legInput");if(li){li.focus();li.select();}
+}
+function go(tab){S.tab=tab;S.editLeg=null;render();window.scrollTo(0,0);}
+
+/* ---------- events ---------- */
+document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(b)go(b.dataset.tab);});
+view.addEventListener("click",e=>{
+  const t=e.target.closest("button,[data-day]");if(!t)return;const ds=t.dataset;
+  if(ds.go)return go(ds.go);
+  if(ds.add){const day=S.days[S.date]||{};saveDay(S.date,{stops:(day.stops||[]).concat([ds.add]),manual:{}});S.search="";return;}
+  if(ds.rm!=null){const st=(S.days[S.date].stops||[]).slice();st.splice(+ds.rm,1);saveDay(S.date,{stops:st,manual:{}});return;}
+  if(ds.up!=null){const i=+ds.up;const st=S.days[S.date].stops.slice();if(i>0){[st[i-1],st[i]]=[st[i],st[i-1]];saveDay(S.date,{stops:st,manual:{}});}return;}
+  if(ds.leg!=null){S.editLeg=+ds.leg;render();return;}
+  if(ds.day){S.date=ds.day;return go("day");}
+  if(ds.cal){S.calM+=+ds.cal;if(S.calM<1){S.calM=12;S.calY--;}if(S.calM>12){S.calM=1;S.calY++;}render();return;}
+  if(ds.yr){S.repYear+=+ds.yr;render();return;}
+  if(ds.edit){S.editPatient=ds.edit;render();window.scrollTo(0,0);return;}
+  if(ds.fix){if(ds.fix==="home"||ds.fix==="office")return go("setup");S.editPatient=ds.fix;return go("pts");}
+  if(ds.street){useStreet(ds.street);return;}
+  if(ds.arch){const id=ds.arch;const p=Object.assign({},S.patients[id],{archived:true});S.patients[id]=p;render();write("patients/"+id,()=>setDoc("patients/"+id,S.patients[id]));toast(p.label+" discharged");return;}
+  if(ds.unarch){const id=ds.unarch;S.patients[id]=Object.assign({},S.patients[id],{archived:false});S.showArchived=true;render();write("patients/"+id,()=>setDoc("patients/"+id,S.patients[id]));return;}
+  if(ds.del){const id=ds.del;if(t.dataset.confirm!=="1"){t.dataset.confirm="1";t.textContent="Tap to confirm";return;}
+    delete S.patients[id];render();write("patients/"+id,()=>delDoc("patients/"+id));return;}
+  switch(ds.act){
+    case"prev":S.date=addDays(S.date,-1);S.editLeg=null;S.search="";render();break;
+    case"next":S.date=addDays(S.date,1);S.editLeg=null;S.search="";render();break;
+    case"today":S.date=todayISO();S.search="";render();break;
+    case"clearsearch":e.preventDefault();S.search="";render();break;
+    case"clearman":saveDay(S.date,{manual:{}});break;
+    case"copyprev":{const prev=Object.keys(S.days).filter(k=>k<S.date&&(S.days[k].stops||[]).length).sort().pop();
+      if(!prev){toast("No earlier day to copy");break;}const p=S.days[prev];
+      saveDay(S.date,{stops:p.stops.filter(id=>S.patients[id]&&!S.patients[id].archived),start:p.start,end:p.end,manual:{}});toast("Copied "+prev.slice(5).replace("-","/"));break;}
+    case"canceledit":S.editPatient=null;render();break;
+    case"csv":exportCSV();break;
+    case"retrymiles":S.geo.fail={};autoMiles(true);break;
+    case"signout":if(sb)sb.auth.signOut().then(()=>location.reload());break;
+  }
+});
+view.addEventListener("change",e=>{
+  const id=e.target.id;
+  if(id==="datePick"&&e.target.value){S.date=e.target.value;S.search="";render();}
+  if(id==="startSel")saveDay(S.date,{start:e.target.value,manual:{}});
+  if(id==="endSel")saveDay(S.date,{end:e.target.value,manual:{}});
+  if(id==="legInput")commitLeg(e.target.value);
+});
+view.addEventListener("keydown",e=>{if(e.target.id==="legInput"&&e.key==="Enter"){e.preventDefault();commitLeg(e.target.value);}if(e.target.id==="legInput"&&e.key==="Escape"){S.editLeg=null;render();}});
+view.addEventListener("focusout",e=>{if(e.target.id==="legInput"&&S.editLeg!=null)setTimeout(()=>{if(S.editLeg!=null)commitLeg(e.target.value);},0);});
+function commitLeg(val){const i=S.editLeg;if(i==null)return;S.editLeg=null;const man=Object.assign({},(S.days[S.date]||{}).manual||{});
+  if(val===""||isNaN(parseFloat(val)))delete man[i];else man[i]=Math.max(0,Math.round(parseFloat(val)*10)/10);saveDay(S.date,{manual:man});}
+view.addEventListener("input",e=>{if(e.target.id==="search"){S.search=e.target.value;render();}});
+view.addEventListener("toggle",e=>{if(e.target.id==="arcDet")S.showArchived=e.target.open;},true);
+view.addEventListener("submit",e=>{e.preventDefault();
+  if(e.target.id==="pform"){
+    let first=document.getElementById("pFirst").value.trim().replace(/\s+/g," ");
+    first=first.split(" ").map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(" ");
+    const li=document.getElementById("pLast").value.trim().toUpperCase().replace(/[^A-Z]/g,"").slice(0,1);
+    const tag=document.getElementById("pTag").value.trim(), addr=document.getElementById("pAddr").value.trim();
+    if(!first||!li||!addr){toast("First name, last initial and address are all needed");return;}
+    const ini=first+" "+li+".";
+    const label=ini+(tag?" · "+tag:"");
+    const dupe=Object.entries(S.patients).find(([pid,p])=>p.label===label&&pid!==S.editPatient&&!p.archived);
+    if(dupe){toast(label+" already exists. Add a tag to tell them apart.");return;}
+    const body={first,lastInitial:li,initials:ini,tag,label,address:addr,archived:false};
+    if(S.editPatient){const id=S.editPatient;S.patients[id]=Object.assign({},S.patients[id],body);S.editPatient=null;const full=S.patients[id];write("patients/"+id,()=>setDoc("patients/"+id,full));toast("Saved "+label);autoSoon();}
+    else{const nid=newId();body.created=new Date().toISOString();S.patients[nid]=body;write("patients/"+nid,()=>setDoc("patients/"+nid,body));toast("Added "+label);autoSoon();}
+    render();
+  }
+  if(e.target.id==="cform"){
+    const rate=parseFloat(document.getElementById("cRate").value);
+    saveCfg({home:document.getElementById("cHome").value.trim(),office:document.getElementById("cOffice").value.trim(),
+      defStart:document.getElementById("cStart").value,defEnd:document.getElementById("cEnd").value,
+      rate:isNaN(rate)?0.725:rate,includeHome:document.getElementById("cInc").checked,
+      purpose:document.getElementById("cPurpose").value.trim()||DEF_CFG.purpose});toast("Setup saved");
+  }
+});
+
+/* ---------- export ---------- */
+function csvCell(v){v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+async function exportCSV(){
+  const y=S.repYear;const rows=[["Date","Day","Route","Business purpose","Between-stop miles","Home-leg miles","Total miles","Deductible miles","Deduction ($)","Miles source"]];
+  let tw=0,th=0;
+  Object.values(S.days).filter(d=>d.date&&d.date.startsWith(y+"-")&&(d.stops||[]).length).sort((a,b)=>a.date<b.date?-1:1).forEach(d=>{
+    const R=dayRoute(d);const ded=R.work+(S.cfg.includeHome?R.home:0);tw+=R.work;th+=R.home;
+    rows.push([d.date,DOW[parseISO(d.date).getDay()],R.pts.map(ptLabel).join(" > "),S.cfg.purpose,fmt1(R.work),fmt1(R.home),fmt1(R.total),fmt1(ded),(ded*S.cfg.rate).toFixed(2),
+      R.pending?"INCOMPLETE ("+R.pending+" legs missing)":(R.legs.some(l=>l.manual)?"Map + manual":"Map (driving route)")]);});
+  const ded=tw+(S.cfg.includeHome?th:0);
+  rows.push([]);rows.push(["TOTAL","","","",fmt1(tw),fmt1(th),fmt1(tw+th),fmt1(ded),(ded*S.cfg.rate).toFixed(2),"Rate $"+S.cfg.rate+"/mi"]);
+  const csv=rows.map(r=>r.map(csvCell).join(",")).join("\r\n");
+  const name="luna-pt-mileage-"+y+".csv";const fb=document.getElementById("csvFallback");
+  try{const file=new File([csv],name,{type:"text/csv"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return;}
+    const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Downloaded "+name);return;
+  }catch(e){if(e&&e.name==="AbortError")return;console.warn(e);}
+  if(fb){fb.innerHTML=`<label class="field"><span class="label">Copy this into a spreadsheet</span><textarea rows="8" readonly id="csvText"></textarea></label>`;document.getElementById("csvText").value=csv;}
+}
+
+/* ---------- storage: Supabase (same account + docs table as Physique, paths under luna/) ---------- */
+const SB_URL="https://kbfyjntfwgstnkkfjqvx.supabase.co", SB_KEY="sb_publishable_cLhtmATqhCTwY60E5wY0mg_yE5vyc9u", PFX="luna/";
+const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+let userId=null, store={}, outbox={}, loaded=false, refreshing=null;
+function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||"null");}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function saveCache(){if(userId){lsSet("luna-store-"+userId,store);lsSet("luna-outbox-"+userId,outbox);}}
+function chk(r){if(r&&r.error)throw r.error;return r;}
+const clone=o=>JSON.parse(JSON.stringify(o));
+function pushPaths(paths){
+  const up=paths.filter(p=>p in store), del=paths.filter(p=>!(p in store)), now=new Date().toISOString(), jobs=[];
+  for(let i=0;i<up.length;i+=200)jobs.push(sb.from("docs").upsert(up.slice(i,i+200).map(p=>({owner:userId,path:PFX+p,data:store[p],updated_at:now}))).then(chk));
+  if(del.length)jobs.push(sb.from("docs").delete().eq("owner",userId).in("path",del.map(p=>PFX+p)).then(chk));
+  return Promise.all(jobs);}
+function send(paths){paths.forEach(p=>outbox[p]=1);saveCache();
+  return pushPaths(paths).then(()=>{paths.forEach(p=>delete outbox[p]);saveCache();statusEl.textContent="Saved";},
+    e=>{console.error(e);statusEl.textContent="Offline · saved on phone";});}
+function setDoc(path,data){store[path]=clone(data);return send([path]);}
+function delDoc(path){delete store[path];return send([path]);}
+function bulkSet(entries){entries.forEach(([p,d])=>{store[p]=clone(d);});return send(entries.map(e=>e[0]));}
+function newId(){const a="abcdefghijklmnopqrstuvwxyz0123456789";let s="";const r=crypto.getRandomValues(new Uint8Array(20));r.forEach(x=>s+=a[x%36]);return s;}
+function allReady(){return loaded;}
+let autoT;function autoSoon(){clearTimeout(autoT);autoT=setTimeout(()=>autoMiles(),500);}
+function applyStore(){
+  const P={},D={},X={};let cfg={};
+  Object.keys(store).forEach(p=>{const i=p.indexOf("/"),c=p.slice(0,i),id=p.slice(i+1),d=store[p];
+    if(c==="patients")P[id]=d;else if(c==="days")D[id]=d;else if(c==="dist")X[id]=d;else if(p==="config/main")cfg=d;});
+  S.patients=P;S.days=D;S.dist=X;S.cfg=Object.assign({},DEF_CFG,cfg);}
+function fetchAll(){let rows=[];
+  const page=from=>sb.from("docs").select("path,data").like("path",PFX+"%").order("path").range(from,from+999)
+    .then(r=>{chk(r);rows=rows.concat(r.data);return r.data.length===1000?page(from+1000):rows;});
+  return page(0);}
+function refresh(){
+  if(refreshing)return refreshing;
+  statusEl.textContent=loaded?"Syncing…":"Loading…";
+  refreshing=pushPaths(Object.keys(outbox)).then(()=>{outbox={};return fetchAll();}).then(rows=>{
+    const s={};rows.forEach(r=>{s[r.path.slice(PFX.length)]=r.data;});
+    Object.keys(outbox).forEach(p=>{if(p in store)s[p]=store[p];else delete s[p];}); // edits made while loading win
+    store=s;loaded=true;saveCache();applyStore();statusEl.textContent="Synced";render(true);autoSoon();
+  }).catch(e=>{console.error(e);saveCache();statusEl.textContent="Offline · saved on phone";})
+  .then(()=>{refreshing=null;});
+  return refreshing;}
+
+/* ---------- sign-in + boot ---------- */
+function authScreen(msg){
+  statusEl.textContent="Signed out";document.body.classList.add("signedout");
+  view.innerHTML=`<form class="auth card stack" id="authForm"><h2>Sign in</h2>
+    <p class="muted small" style="margin:0">Use the same email and password as your Physique app.</p>
+    <label class="field"><span class="label">Email</span><input type="email" id="aEmail" autocomplete="username" required value="${esc(lsGet("luna-email")||"")}"></label>
+    <label class="field"><span class="label">Password</span><input type="password" id="aPass" autocomplete="current-password" required></label>
+    <div class="err" id="aErr">${esc(msg||"")}</div>
+    <button class="btn primary" type="submit">Sign in</button></form>`;
+  document.getElementById("authForm").addEventListener("submit",e=>{e.preventDefault();e.stopPropagation();
+    const em=document.getElementById("aEmail").value.trim(),pw=document.getElementById("aPass").value,er=document.getElementById("aErr");
+    lsSet("luna-email",em);er.textContent="Signing in…";
+    sb.auth.signInWithPassword({email:em,password:pw}).then(r=>{if(r.error){er.textContent=r.error.message;return;}start(r.data.session);});});}
+let started=false;
+function start(session){
+  if(started)return;started=true;document.body.classList.remove("signedout");
+  userId=session.user.id;S.email=session.user.email;
+  store=lsGet("luna-store-"+userId)||{};outbox=lsGet("luna-outbox-"+userId)||{};
+  S.db=true;applyStore();render();refresh();
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refresh();});
+  window.addEventListener("online",()=>refresh());}
+(function boot(){
+  if(!sb){view.innerHTML=`<div class="notice">Couldn't load. Check your connection and reopen the app.</div>`;statusEl.textContent="Offline";return;}
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+  sb.auth.getSession().then(r=>{const s=r.data&&r.data.session;if(s)start(s);else authScreen();});
+})();
+})();
+</script>
+</body></html>
