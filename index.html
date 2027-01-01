@@ -348,7 +348,7 @@ function viewDay(){
   const date=S.date, d=parseISO(date), day=S.days[date]||{date,stops:[],start:S.cfg.defStart,end:S.cfg.defEnd,manual:{}};
   const R=dayRoute(day);const stops=day.stops||[];
   const isToday=date===todayISO();
-  let h=bannerHTML();
+  let h=earnPromptHTML()+bannerHTML();
   h+=`<section class="stack"><div class="datebar">
       <button class="arrow" data-act="prev" aria-label="Previous day">‹</button>
       <div style="text-align:center;min-width:0"><div class="dayname">${DOW[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}</div>
@@ -481,9 +481,24 @@ function earnHTML(y,months){
       <div class="qsub small num"><span class="muted">Mileage −${money(ded)}</span><span>${e!=null?"Net <b>"+money(e-ded)+"</b>":""}</span></div></div>`;});
   h+=`</div><div class="qtot num"><div><div class="label">Earnings</div><b>${money(tE)}</b></div><div><div class="label">Mileage</div><b>−${money(tD)}</b></div><div><div class="label">Net</div><b style="color:var(--accent)">${money(tE-tD)}</b></div></div></div>`;
   return h;}
-function saveEarn(q,val){const y=S.repYear;const cur=Object.assign({},S.earn[y]||{});const v=parseFloat(val);
+function saveEarn(q,val,yr){const y=yr||S.repYear;const cur=Object.assign({},S.earn[y]||{});const v=parseFloat(val);
   if(val===""||isNaN(v))delete cur[q];else cur[q]=Math.round(v*100)/100;S.earn[y]=cur;
   write("earnings/"+y,()=>setDoc("earnings/"+y,cur));render();toast("Saved Q"+q.slice(1)+" "+y+" earnings");}
+/* ask for earnings once a quarter has ended (only quarters with logged trips) */
+const QLAB=["Jan–Mar","Apr–Jun","Jul–Sep","Oct–Dec"];
+function snoozed(k){try{return +(localStorage.getItem("luna-earnsnooze-"+k)||0)>Date.now();}catch(e){return false;}}
+function missingQuarter(){const t=todayISO(),cy=+t.slice(0,4);
+  for(const y of [cy-1,cy])for(let q=1;q<=4;q++){
+    const end=y+"-"+String(q*3).padStart(2,"0")+"-"+(q===1||q===4?"31":"30");if(t<=end)continue;
+    const E=S.earn[y]||{};if(typeof E["q"+q]==="number")continue;
+    const lo=y+"-"+String(q*3-2).padStart(2,"0"),hi=y+"-"+String(q*3).padStart(2,"0");
+    if(!Object.values(S.days).some(d=>d.date&&(d.stops||[]).length&&d.date.slice(0,7)>=lo&&d.date.slice(0,7)<=hi))continue;
+    if(snoozed(y+"q"+q))continue;return{y,q};}
+  return null;}
+function earnPromptHTML(){if(!loaded)return"";const m=missingQuarter();if(!m)return"";
+  return `<div class="banner stack" style="gap:8px"><div><b>Q${m.q} ${m.y} has ended.</b> What did Luna PT pay you for ${QLAB[m.q-1]}?</div>
+    <div class="row" style="flex-wrap:nowrap;gap:8px"><label class="qin" style="flex:1;min-width:0"><span>$</span><input type="number" inputmode="decimal" step="0.01" min="0" id="qPrompt" data-y="${m.y}" data-q="q${m.q}" placeholder="Earnings" aria-label="Q${m.q} ${m.y} earnings"></label>
+    <button class="btn primary" data-act="qsave" style="margin:0">Save</button><button class="btn ghost" data-act="qlater" style="margin:0">Later</button></div></div>`;}
 function viewSetup(){
   const c=S.cfg;
   const opt=(v,list)=>list.map(o=>`<option value="${o[0]}" ${v===o[0]?"selected":""}>${o[1]}</option>`).join("");
@@ -523,6 +538,8 @@ document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.cl
 view.addEventListener("click",e=>{
   const t=e.target.closest("button,[data-day]");if(!t)return;const ds=t.dataset;
   if(ds.go)return go(ds.go);
+  if(ds.act==="qsave"){const i=document.getElementById("qPrompt");if(!i||i.value===""||isNaN(parseFloat(i.value))){if(i)i.focus();return;}saveEarn(i.dataset.q,i.value,+i.dataset.y);return;}
+  if(ds.act==="qlater"){const i=document.getElementById("qPrompt");if(i){try{localStorage.setItem("luna-earnsnooze-"+i.dataset.y+i.dataset.q,String(Date.now()+3*864e5));}catch(e){}}render();return;}
   if(ds.add){const day=S.days[S.date]||{};saveDay(S.date,{stops:(day.stops||[]).concat([ds.add]),manual:{}});S.search="";return;}
   if(ds.rm!=null){const st=(S.days[S.date].stops||[]).slice();st.splice(+ds.rm,1);saveDay(S.date,{stops:st,manual:{}});return;}
   if(ds.up!=null){const i=+ds.up;const st=S.days[S.date].stops.slice();if(i>0){[st[i-1],st[i]]=[st[i],st[i-1]];saveDay(S.date,{stops:st,manual:{}});}return;}
@@ -560,7 +577,7 @@ view.addEventListener("change",e=>{
   if(id==="legInput")commitLeg(e.target.value);
   if(e.target.dataset&&e.target.dataset.earn)saveEarn(e.target.dataset.earn,e.target.value);
 });
-view.addEventListener("keydown",e=>{if(e.target.id==="legInput"&&e.key==="Enter"){e.preventDefault();commitLeg(e.target.value);}if(e.target.id==="legInput"&&e.key==="Escape"){S.editLeg=null;render();}});
+view.addEventListener("keydown",e=>{if(e.target.id==="qPrompt"&&e.key==="Enter"){e.preventDefault();const i=e.target;if(i.value!==""&&!isNaN(parseFloat(i.value)))saveEarn(i.dataset.q,i.value,+i.dataset.y);return;}if(e.target.id==="legInput"&&e.key==="Enter"){e.preventDefault();commitLeg(e.target.value);}if(e.target.id==="legInput"&&e.key==="Escape"){S.editLeg=null;render();}});
 view.addEventListener("focusout",e=>{if(e.target.id==="legInput"&&S.editLeg!=null)setTimeout(()=>{if(S.editLeg!=null)commitLeg(e.target.value);},0);});
 function commitLeg(val){const i=S.editLeg;if(i==null)return;S.editLeg=null;const man=Object.assign({},(S.days[S.date]||{}).manual||{});
   if(val===""||isNaN(parseFloat(val)))delete man[i];else man[i]=Math.max(0,Math.round(parseFloat(val)*10)/10);saveDay(S.date,{manual:man});}
